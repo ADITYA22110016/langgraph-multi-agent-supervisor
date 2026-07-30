@@ -7,6 +7,11 @@ pydantic==2.13.4
 pydantic-settings==2.14.2
 python-dotenv==1.2.2
 
+# local-only web UI backend
+fastapi==0.140.13
+uvicorn[standard]==0.34.0
+websockets==15.0.1
+
 # dev / test
 pytest==9.1.1
 ruff==0.16.0

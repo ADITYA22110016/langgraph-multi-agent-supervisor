@@ -14,6 +14,11 @@ thoroughly test a merge_intervals function."
 
 ![CLI trace: planner creates a plan, research worker searches the web, code worker writes a solution, review executes it in a sandbox and passes, synthesizer produces a final report](assets/demo.svg)
 
+There's also a local-only web UI (FastAPI + React + Three.js) that streams the
+same graph live and visualizes the actual node topology as it executes:
+
+![Web UI: a 3D graph of the 5 nodes (Planner, Research, Code, Review, Report) with a live trace panel and rendered final report](assets/ui_demo.png)
+
 ## Architecture
 
 ```mermaid
@@ -73,6 +78,23 @@ NVIDIA API — none would have shown up from code review alone.
    read of a terminal capture initially looked like it still had the bug;
    it didn't, the terminal rendering had mangled a wrapped line. Always
    verify programmatically over trusting a rendered transcript.)
+4. **A WebSocket disconnect mid-run used to crash the backend and hang the
+   frontend forever.** React's `StrictMode` double-connects in dev mode, and
+   any dropped connection (a reload, a network blip) triggered an unhandled
+   exception in `backend/main.py` trying to report an error back over an
+   already-dead socket. Worse, the frontend had no recovery path at all — a
+   dropped connection mid-run just froze the UI on "Working…" indefinitely,
+   with the "Run" button also disabled forever. This is what a real bug
+   report ("the reviewer keeps failing, nothing renders") turned out to
+   actually be. Fixed on both sides: the backend now handles disconnects
+   without crashing (`tests/test_backend_ws.py` simulates one and asserts
+   the server stays healthy for the next connection), and the frontend
+   auto-reconnects, shows a visible connected/disconnected indicator,
+   validates the connection is actually open before sending — a submit
+   triggered by pressing Enter bypasses a disabled submit *button*, so that
+   check has to live in the submit handler too — and arms a last-resort
+   stall watchdog so a silent hang of any cause surfaces an error instead
+   of hanging forever.
 
 ## Sandbox safety
 
@@ -106,11 +128,32 @@ pip install -r requirements.txt
 python cli.py "Implement and test a function that checks if a binary tree is balanced."
 ```
 
+### Web UI (optional, local-only)
+
+A FastAPI backend streams the same graph over a WebSocket; a React + Three.js
+frontend visualizes the live node topology. Same reasoning as `sandbox.py`
+above: this executes LLM-generated code, so it's meant for `localhost` only —
+no deploy config is provided for it, on purpose.
+
+```bash
+# terminal 1 — backend (from the repo root, same venv as above)
+uvicorn backend.main:app --host 127.0.0.1 --port 8000
+
+# terminal 2 — frontend
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173, type a task, hit Run.
+
 ## Testing
 
 ```bash
-pytest -q    # 17 tests: sandbox, routing, code sanitization, full-graph integration
+pytest -q    # 20 tests: sandbox, routing, code sanitization, full-graph integration, backend WebSocket
 ruff check .
+
+cd frontend && npm run build && npm run lint   # type-check + lint the UI
 ```
 
 - `tests/test_sandbox.py` — real subprocess execution: pass/fail detection,
@@ -125,12 +168,15 @@ ruff check .
   the LLM calls faked (scripted per-node) and the **real sandbox**, proving
   the fail → retry → pass cycle actually happens, not just that the routing
   logic looks right in isolation.
+- `tests/test_backend_ws.py` — simulates a client disconnecting mid-run
+  against the real FastAPI app and asserts the server survives it cleanly;
+  regression coverage for bug #4 above.
 
 ## Project structure
 
 ```
 langgraph-multi-agent-supervisor/
-├── cli.py                 # entrypoint, rich trace rendering
+├── cli.py                 # CLI entrypoint, rich trace rendering
 ├── graph.py                # StateGraph wiring (nodes + conditional edges)
 ├── state.py                  # AgentState TypedDict
 ├── routing.py                  # pure conditional-edge functions (no LLM)
@@ -143,6 +189,14 @@ langgraph-multi-agent-supervisor/
 │   ├── code.py                            # code generation + fence sanitization
 │   ├── review.py                            # sandbox execution + qualitative review
 │   └── synthesizer.py                         # final report (prose + spliced code)
+├── backend/                # local-only web UI backend
+│   └── main.py                # FastAPI + WebSocket, reuses graph.py as-is
+├── frontend/                # React + Vite + TS + Three.js UI
+│   └── src/
+│       ├── App.tsx
+│       ├── components/{GraphView,TaskInput,TracePanel,FinalReport}.tsx
+│       ├── hooks/useRunSocket.ts   # WS connection, reconnect, stall watchdog
+│       └── store/useAppStore.ts
 ├── tests/
 └── .github/workflows/ci.yml
 ```
@@ -155,6 +209,10 @@ langgraph-multi-agent-supervisor/
 - The research worker uses free DuckDuckGo search with no API key, so result
   quality varies — this is a portfolio/demo project, not a production
   research tool.
+- A single agent run makes several sequential LLM calls (research, code,
+  review, possibly retries, synthesis); under real API latency variance a run
+  can take a couple of minutes. The stall watchdog gives up after 3 minutes
+  of total silence, not per-call.
 
 ## License
 
