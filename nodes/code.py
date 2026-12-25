@@ -41,6 +41,18 @@ def _strip_code_fence(text: str) -> str:
         return match.group(1).strip()
     return text
 
+BASELINE_TEMPLATE = """
+An earlier step already produced this code and these tests, and they PASS in the sandbox.
+Extend this solution for the new subtask instead of starting over. Keep the existing
+passing tests (fix a test only if it contradicts the subtask), and add new ones.
+
+Current code:
+{code}
+
+Current tests:
+{tests}
+"""
+
 FEEDBACK_TEMPLATE = """
 The previous attempt failed review. Feedback to address:
 {feedback}
@@ -59,6 +71,8 @@ def code_node(state: AgentState) -> dict:
     feedback_section = ""
     if state.get("review_feedback"):
         feedback_section = FEEDBACK_TEMPLATE.format(feedback=state["review_feedback"])
+    elif state.get("best_code"):
+        feedback_section = BASELINE_TEMPLATE.format(code=state["best_code"], tests=state.get("best_tests", ""))
 
     llm = get_llm()
     structured = llm.with_structured_output(CodeSchema)

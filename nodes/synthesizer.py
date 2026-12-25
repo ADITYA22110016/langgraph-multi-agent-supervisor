@@ -37,17 +37,27 @@ def synthesizer_node(state: AgentState) -> dict:
     ))])
 
     verdict = state.get("review_verdict")
-    tests_line = "✅ Tests passed." if verdict == "pass" else "⚠️ Tests did not pass within the retry budget."
+    code, tests = state.get("code"), state.get("tests")
+    if verdict == "pass":
+        tests_line = "✅ Tests passed."
+    elif state.get("best_code"):
+        # The last attempt failed, but an earlier one passed: report the verified
+        # version rather than the broken latest one.
+        code, tests = state["best_code"], state.get("best_tests")
+        tests_line = ("✅ Tests passed for the version shown. A later attempt to extend it "
+                      "failed within the retry budget and was discarded.")
+    else:
+        tests_line = "⚠️ Tests did not pass within the retry budget."
 
     parts = [
         "## Summary",
         response.content.strip(),
         "",
         "## Final Code",
-        f"```python\n{state.get('code') or '(none)'}\n```",
+        f"```python\n{code or '(none)'}\n```",
         "",
         "## Tests",
-        f"```python\n{state.get('tests') or '(none)'}\n```",
+        f"```python\n{tests or '(none)'}\n```",
         "",
         f"## Result\n{tests_line}",
     ]

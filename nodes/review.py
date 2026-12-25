@@ -49,6 +49,9 @@ def review_node(state: AgentState) -> dict:
         "review_feedback": feedback,
         "iteration": new_iteration,
     }
+    if result.passed:
+        updates["best_code"] = state["code"]
+        updates["best_tests"] = state["tests"]
 
     will_retry = verdict == "fail" and new_iteration < state["max_iterations"]
     if not will_retry:

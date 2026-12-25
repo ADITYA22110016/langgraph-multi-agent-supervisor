@@ -43,4 +43,8 @@ def create_plan(task: str) -> list[Subtask]:
 def planner_node(state: AgentState) -> dict:
     if not state["plan"]:
         return {"plan": create_plan(state["task"])}
-    return {}
+    # Control only comes back here once a subtask is finished, so start the
+    # next one clean: its own retry budget, and no review feedback from the
+    # previous subtask (which used to be shown to the code worker as if its
+    # fresh attempt had already failed).
+    return {"iteration": 0, "review_feedback": ""}
