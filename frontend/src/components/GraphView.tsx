@@ -1,3 +1,4 @@
+import { Html } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -19,14 +20,6 @@ const EDGES: { a: NodeName; b: NodeName }[] = [
   { a: 'review', b: 'planner' },
   { a: 'planner', b: 'synthesizer' },
 ]
-
-const LABEL_POSITIONS: Record<NodeName, string> = {
-  planner: 'left-1/2 top-1/2 -translate-x-1/2 translate-y-3',
-  research: 'left-[10%] top-[16%]',
-  code: 'right-[8%] top-[16%]',
-  review: 'right-[8%] top-[68%]',
-  synthesizer: 'left-1/2 top-[92%] -translate-x-1/2',
-}
 
 function Node({ name }: { name: NodeName }) {
   const meta = NODES[name]
@@ -134,7 +127,19 @@ function Scene() {
       <ambientLight intensity={0.4} />
       <pointLight position={[0, 2, 5]} intensity={40} color="#34d399" />
       {(Object.keys(NODES) as NodeName[]).map((name) => (
-        <Node key={name} name={name} />
+        <group key={name}>
+          <Node name={name} />
+          {/* Labels are anchored to the 3D position, so they stay under their
+              node at any container width (they used to be CSS percentages and
+              drifted away from the nodes on wide screens). */}
+          <Html
+            position={[NODES[name].position.x, NODES[name].position.y - 0.55, 0]}
+            center
+            className="pointer-events-none whitespace-nowrap text-[11px] font-medium text-gray-400"
+          >
+            {NODES[name].label}
+          </Html>
+        </group>
       ))}
       {EDGES.map((edge) => (
         <group key={`${edge.a}-${edge.b}`}>
@@ -152,13 +157,6 @@ export function GraphView() {
       <Canvas camera={{ position: [0, 0, 7], fov: 50 }}>
         <Scene />
       </Canvas>
-      <div className="pointer-events-none absolute inset-0 text-[11px] font-medium text-gray-400">
-        {(Object.keys(NODES) as NodeName[]).map((name) => (
-          <span key={name} className={`absolute ${LABEL_POSITIONS[name]}`}>
-            {NODES[name].label}
-          </span>
-        ))}
-      </div>
     </div>
   )
 }
