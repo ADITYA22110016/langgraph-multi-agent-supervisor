@@ -1,5 +1,5 @@
 import operator
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict
 
 
 class Subtask(TypedDict):
@@ -20,3 +20,7 @@ class AgentState(TypedDict):
     iteration: int
     max_iterations: int
     final_report: str
+    # Last code/tests that actually passed the sandbox. A later subtask that
+    # extends the solution can fail; this keeps the verified version around.
+    best_code: NotRequired[str]
+    best_tests: NotRequired[str]

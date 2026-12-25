@@ -14,4 +14,5 @@ def get_llm(temperature: float = 0.2) -> ChatOpenAI:
         base_url=settings.nvidia_base_url,
         api_key=settings.nvidia_api_key,
         temperature=temperature,
+        extra_body={"chat_template_kwargs": {"enable_thinking": settings.nemotron_reasoning}},
     )
